@@ -1,8 +1,14 @@
 # paseo-secrets
 
-![An agent asks for a token in the chat](docs/request.png)
-
 Paseo plugin: give agents passwords, tokens and 2FA codes without them entering the chat. See [OVERVIEW.md](OVERVIEW.md) for what it does and its limits.
+
+An agent asks for a token in the chat:
+
+<img src="docs/request.png" alt="An agent asks for a token in the chat" width="480">
+
+Or attach one yourself from the composer's **+** menu:
+
+<img src="docs/menu.png" alt="The + menu with Attach secret" width="200"> <img src="docs/attach.png" alt="The Attach a secret form" width="420">
 
 ## How a secret moves
 
