@@ -57,6 +57,8 @@ export class SecretRequests {
     private readonly host: RequestHost,
     private readonly command: string,
     private readonly waitMs = REQUEST_WAIT_MS,
+    /** Hands over the caller's daemon session: after a reload, a tool call can come before any hook or RPC. */
+    private readonly onSession: (paseo: PaseoApi) => void = () => {},
   ) {}
 
   tool(): AgentToolDefinition {
@@ -68,16 +70,15 @@ export class SecretRequests {
         "the chat; the human fills it (often from a password manager) and this call returns once it is saved. Then read " +
         "it with the `secret get <name>` command this call names, piped straight into the command that uses it. " +
         "Never ask for a secret in chat, and never print, echo, log or write a secret to a file unless the human asks. " +
-        "The human may also attach a secret to a message; its reference then says how to read it.",
+        "Call it again with the same name to replace a value that turned out wrong. The human may also attach a secret " +
+        "to a message; its reference then says how to read it.",
       input: z.object({
         name: SecretNameSchema.describe("Short name to read it by, e.g. ha-token, github-2fa"),
         type: z.enum(SECRET_TYPES).default("password").describe("otp for one-time codes: readable once"),
         reason: z.string().max(300).optional().describe("One line the human sees: what it is for"),
       }),
-      execute: async ({ name, type, reason }, { agent, signal }) => {
-        if (type !== "otp" && this.vault.has(agent.id, name)) {
-          return { text: `Secret "${name}" is already available. ${readInstruction(this.command, name, type)}` };
-        }
+      execute: async ({ name, type, reason }, { agent, signal, paseo }) => {
+        this.onSession(paseo);
         const answer = await this.ask(agent.id, name, type, reason, signal);
         if (answer === "provided") return { text: `Secret "${name}" is ready. ${readInstruction(this.command, name, type)}` };
         if (answer === "declined") return { text: `The human declined to give "${name}".`, isError: true };
@@ -100,28 +101,29 @@ export class SecretRequests {
     signal: AbortSignal,
   ): Promise<"provided" | "declined" | "expired" | "unavailable"> {
     const row: SecretRequestRow = { requestId: randomUUID(), name, type, state: "waiting", ...(reason ? { reason } : {}) };
+    if (signal.aborted) return "expired";
+    // Registered before the row shows, so a Provide that lands before the append's ack still finds it.
+    const answer = new Promise<Answer | "expired">((resolve) => {
+      const finish = (value: Answer | "expired") => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
+        this.pending.delete(row.requestId);
+        resolve(value);
+      };
+      const timer = setTimeout(() => finish("expired"), this.waitMs);
+      const onAbort = () => finish("expired");
+      signal.addEventListener("abort", onAbort, { once: true });
+      this.pending.set(row.requestId, { agentId, row, settle: finish });
+    });
     try {
       await this.host.showRow(agentId, row);
     } catch {
+      this.pending.get(row.requestId)?.settle({ kind: "declined" });
       return "unavailable";
     }
     void this.host.notify(agentId, `${TYPE_LABELS[type]} needed`, reason ? `${name}: ${reason}` : name).catch(() => {});
-    const answer = await new Promise<Answer | "expired">((resolve) => {
-      const timer = setTimeout(() => resolve("expired"), this.waitMs);
-      const onAbort = () => resolve("expired");
-      signal.addEventListener("abort", onAbort, { once: true });
-      this.pending.set(row.requestId, {
-        agentId,
-        row,
-        settle: (value) => {
-          clearTimeout(timer);
-          signal.removeEventListener("abort", onAbort);
-          resolve(value);
-        },
-      });
-    });
-    this.pending.delete(row.requestId);
-    const state = answer === "expired" ? "expired" : answer.kind;
+    const result = await answer;
+    const state = result === "expired" ? "expired" : result.kind;
     await this.host.showRow(agentId, { ...row, state }).catch(() => {});
     return state;
   }

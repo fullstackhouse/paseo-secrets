@@ -53,11 +53,24 @@ export class Vault {
     return Boolean(this.secrets.get(agentId)?.has(name));
   }
 
-  /** A secret attached in a composer, before any agent owns it. Returns its reference: `name.<random>`. */
-  attach(name: string, type: SecretType, value: string): string {
+  /**
+   * A secret attached in a composer. With the composer's agent it is that agent's at once, under its name. A draft has
+   * no agent yet, so the secret gets an unguessable reference, `name.<random>`, and the first agent to read it owns it.
+   * Returns what the agent reads it by.
+   */
+  attach(name: string, type: SecretType, value: string, agentId?: string): string {
+    if (agentId) {
+      this.put(agentId, name, type, value);
+      return name;
+    }
     const ref = `${name}.${randomBytes(9).toString("base64url").replace(/[-_]/g, "x")}`;
     this.attachments.set(ref, { name, type, value, at: this.now() });
     return ref;
+  }
+
+  /** Agents holding anything, for the sweep that drops agents deleted without being archived. */
+  agentIds(): string[] {
+    return [...new Set([...this.secrets.keys(), ...this.passOf.keys()])];
   }
 
   read(pass: string, ref: string): ReadResult {
@@ -65,9 +78,9 @@ export class Vault {
     if (!agentId) return { ok: false, status: 401, error: "Unknown agent pass. Secrets are cleared when the daemon or the plugin restarts." };
     const attached = this.attachments.get(ref);
     if (attached) {
-      // The first agent to read an attachment owns it, under its reference and its plain name.
+      // The first agent to read an attachment owns it, under its reference and, unless it is a one-time code, its name.
       this.attachments.delete(ref);
-      this.store(agentId, [ref, attached.name], { value: attached.value, type: attached.type });
+      this.store(agentId, attached.type === "otp" ? [ref] : [ref, attached.name], { value: attached.value, type: attached.type });
     }
     const mine = this.secrets.get(agentId);
     const entry = mine?.get(ref);

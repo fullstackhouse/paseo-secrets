@@ -37,12 +37,18 @@ export const declineSecret = defineRpc({
 });
 
 /**
- * The human attaches a secret from the composer. The composer doesn't know its agent (a draft has none yet), so the
- * secret gets an unguessable reference; the first agent that reads it owns it.
+ * The human attaches a secret from the composer. With the composer's agent the secret is that agent's at once; a draft
+ * has no agent yet, so the secret gets an unguessable reference and the first agent that reads it owns it.
  */
 export const attachSecret = defineRpc({
   name: "secrets.attach",
-  input: z.object({ name: SecretNameSchema, type: z.enum(SECRET_TYPES), value: SecretValueSchema }),
+  input: z.object({
+    name: SecretNameSchema,
+    type: z.enum(SECRET_TYPES),
+    value: SecretValueSchema,
+    /** The composer's running agent; absent in a draft. */
+    agentId: z.string().optional(),
+  }),
   output: z.object({ text: z.string() }),
 });
 

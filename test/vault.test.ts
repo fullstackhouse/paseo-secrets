@@ -32,12 +32,24 @@ describe("Vault", () => {
     expect(vault.read(b, ref)).toMatchObject({ ok: false, status: 404 });
   });
 
-  it("drops an attached one-time code under every name after one read", () => {
+  it("claims an attached one-time code under its reference only, and drops it after one read", () => {
     const vault = new Vault();
     const pass = vault.passFor("agent-a");
+    vault.put("agent-a", "gh-2fa", "password", "kept");
     const ref = vault.attach("gh-2fa", "otp", "123456");
     expect(vault.read(pass, ref)).toEqual({ ok: true, value: "123456" });
-    expect(vault.read(pass, "gh-2fa")).toMatchObject({ ok: false });
+    expect(vault.read(pass, ref)).toMatchObject({ ok: false, status: 404 });
+    expect(vault.read(pass, "gh-2fa")).toEqual({ ok: true, value: "kept" });
+  });
+
+  it("gives an attachment from an agent's composer to that agent at once, under its name", () => {
+    const vault = new Vault();
+    const a = vault.passFor("agent-a");
+    const b = vault.passFor("agent-b");
+    expect(vault.attach("ha-token", "token", "s3cret", "agent-a")).toBe("ha-token");
+    expect(vault.read(b, "ha-token")).toMatchObject({ ok: false, status: 404 });
+    expect(vault.read(a, "ha-token")).toEqual({ ok: true, value: "s3cret" });
+    expect(vault.agentIds().sort()).toEqual(["agent-a", "agent-b"]);
   });
 
   it("forgets an archived agent's secrets and pass", () => {

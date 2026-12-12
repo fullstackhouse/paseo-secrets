@@ -47,7 +47,7 @@ export function installCommand(dir: string, nodePath: string = process.execPath,
   mkdirSync(bin, { recursive: true });
   if (platform === "win32") {
     const command = join(bin, "secret.cmd");
-    writeFileSync(command, `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${nodePath}" "${script}" %*\r\n`);
+    writeFileSync(command, `@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${nodePath}" "${script}" %*\r\n`);
     return `"${command}"`;
   }
   const command = join(bin, "secret");

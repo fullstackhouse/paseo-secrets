@@ -70,11 +70,19 @@ describe("secret_request", () => {
     expect(await result).toMatchObject({ isError: true });
   });
 
-  it("returns at once when the agent already has a reusable secret", async () => {
-    const { host, vault, call } = setup();
-    vault.put("agent-a", "ha-token", "token", "s3cret");
-    const { text } = await call({ name: "ha-token" });
-    expect(text).toContain("already available");
+  it("asks again for a name the agent already has, and replaces the value", async () => {
+    const { vault, requests, call, waitForRow } = setup();
+    vault.put("agent-a", "ha-token", "token", "wrong");
+    const result = call({ name: "ha-token" });
+    requests.provide("agent-a", (await waitForRow()).requestId, "right");
+    expect((await result).isError).toBeFalsy();
+    expect(vault.read(vault.passFor("agent-a"), "ha-token")).toEqual({ ok: true, value: "right" });
+  });
+
+  it("shows nothing when the call is already cancelled", async () => {
+    const { host, call, controller } = setup();
+    controller.abort();
+    expect(await call({ name: "ha-token" })).toMatchObject({ isError: true });
     expect(host.showRow).not.toHaveBeenCalled();
   });
 

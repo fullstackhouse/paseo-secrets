@@ -11,7 +11,7 @@ flowchart LR
   V -- "localhost, agent's pass" --> C["secret get name | command"]
 ```
 
-- `server/vault.ts`: values in memory, per agent; passes; attachments the first reader owns; 2FA codes dropped after one read.
+- `server/vault.ts`: values in memory, per agent; passes; composer attachments bound to their agent, or in a draft owned by the first reader; 2FA codes dropped after one read.
 - `server/requests.ts`: the `secret_request` tool. Shows a `secret-request` chat row (`timeline.append`), waits up to 9 minutes for the human, never puts the value in the row or the tool result.
 - `server/listener.ts`: `POST /read` on 127.0.0.1 for the `secret` command. The port is in `server.json` (mode 0600); the pass comes from the agent's `PASEO_VAULT_PASS`. The env name avoids KEY/SECRET/TOKEN because Codex strips those from its shells.
 - `server/command.ts`: writes `bin/secret` (and `secret.cmd` on Windows) into the plugin's data dir. It runs on the plugin's own Node (Paseo's Electron helper), so the agent's machine needs no Node.

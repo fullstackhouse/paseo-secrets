@@ -7,11 +7,11 @@ Secrets lets you give an agent a password, API token or 2FA code without it ente
 
 ## How the agent reads it
 
-`secret get <name>` prints the value with no trailing newline, so the agent pipes it on: `secret get gh-token | gh auth login --with-token`. Each agent gets a random pass in its environment when its session opens, and the command only answers to that pass, so one agent can't read another's secrets by asking for them. Passwords and tokens stay readable for the agent's session. A 2FA code can be read once.
+`secret get <name>` prints the value with no trailing newline, so the agent pipes it on: `secret get gh-token | gh auth login --with-token`. Each agent gets a random pass in its environment when its session opens, and the command only answers to that pass, so one agent can't read another's secrets by asking for them. A secret attached in a running agent's composer belongs to that agent. A new agent's draft has no agent yet, so the reference in the message carries a random part and the first agent to read it owns it. Passwords and tokens stay readable for the agent's session. A 2FA code can be read once.
 
 ## Where it lives
 
-Only in the plugin's memory on the host. Nothing is written to disk or logged. Secrets are cleared when the agent is archived, the plugin restarts, or the daemon restarts. An attachment nobody reads is dropped after a day. To keep a value longer, have the agent pipe it into your system's secret store; the README has recipes.
+Only in the plugin's memory on the host. Nothing is written to disk or logged. Secrets are cleared when the agent is archived or deleted, the plugin restarts, or the daemon restarts. An attachment nobody reads is dropped after a day. To keep a value longer, have the agent pipe it into your system's secret store; the README has recipes.
 
 ## Limits
 

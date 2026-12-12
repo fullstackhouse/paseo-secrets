@@ -27,6 +27,10 @@ export default function contribute(server: PluginServerContext) {
       return paseo;
     }),
     command,
+    undefined,
+    (api) => {
+      paseo = api;
+    },
   );
   const tool = requests.tool();
 
@@ -55,13 +59,28 @@ export default function contribute(server: PluginServerContext) {
     requests.decline(agentId, requestId);
     return { ok: true as const };
   });
-  server.handle(attachSecret, async ({ name, type, value }) => {
-    const ref = vault.attach(name, type, value);
+  server.handle(attachSecret, async ({ name, type, value, agentId }) => {
+    const ref = vault.attach(name, type, value, agentId);
     return { text: attachmentText(command, ref, name, type) };
   });
 
   const listening = listen(dir, vault);
-  const sweep = setInterval(() => vault.sweep(), SWEEP_EVERY_MS);
+  // Deleting an agent without archiving it fires no hook, so drop agents the daemon no longer has, or has archived.
+  const dropGone = async () => {
+    if (!paseo) return;
+    for (const agentId of vault.agentIds()) {
+      const handle = paseo.agents.ref(agentId);
+      const found = await handle.refresh().catch(() => true);
+      if (!found || handle.archivedAt) {
+        requests.forget(agentId);
+        vault.forget(agentId);
+      }
+    }
+  };
+  const sweep = setInterval(() => {
+    vault.sweep();
+    void dropGone();
+  }, SWEEP_EVERY_MS);
   return async () => {
     clearInterval(sweep);
     (await listening).close();

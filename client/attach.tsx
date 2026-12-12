@@ -8,6 +8,7 @@ import { SecretInput } from "./secret-input";
 
 /** What Paseo passes an attachment action. Typed here until the npm SDK has `addAttachmentAction`. */
 export interface AttachmentActionProps extends PluginHostProps {
+  agentId?: string;
   insertText(text: string): void;
   close(): void;
 }
@@ -23,7 +24,7 @@ export interface AttachmentActionContribution {
  * The "Attach secret" form. The value goes to the plugin; the message gets only a reference the agent reads it by.
  * Mounted by the composer's attachment menu, open from the start; `close` unmounts it.
  */
-export function AttachSecretForm({ theme, insertText, close }: AttachmentActionProps) {
+export function AttachSecretForm({ theme, agentId, insertText, close }: AttachmentActionProps) {
   const attach = useRpc(attachSecret);
   const toast = useToast();
   const [name, setName] = useState("");
@@ -38,9 +39,10 @@ export function AttachSecretForm({ theme, insertText, close }: AttachmentActionP
     if (!ready) return;
     setBusy(true);
     try {
-      const { text } = await attach({ name, type, value });
+      const { text } = await attach({ name, type, value, ...(agentId ? { agentId } : {}) });
       setValue("");
-      insertText(`${text}\n`);
+      // The cursor may sit right after a word; a leading space keeps the reference apart from it.
+      insertText(` ${text}\n`);
       close();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -120,7 +122,7 @@ export function AttachSecretButton(props: PluginComposerItemProps) {
   const [open, setOpen] = useState(false);
   const insertText = useCallback(
     (text: string) => {
-      composer.insertText(`${composer.prompt && !/\s$/.test(composer.prompt) ? "\n" : ""}${text}`);
+      composer.insertText(`${composer.prompt && !/\s$/.test(composer.prompt) ? "\n" : ""}${text.trimStart()}`);
       void composer.focus().catch(() => {});
     },
     [composer],
