@@ -2,7 +2,11 @@
   "id": "paseo-secrets",
   "name": "Secrets",
   "description": "Give agents passwords, tokens and 2FA codes from your phone or desktop without them entering the chat.",
-  "media": [],
+  "media": [
+    "docs/request.png",
+    "docs/attach.png",
+    "docs/menu.png"
+  ],
   "requirements": {
     "paseo": ">=0.17.1"
   },

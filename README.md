@@ -1,5 +1,7 @@
 # paseo-secrets
 
+![An agent asks for a token in the chat](docs/request.png)
+
 Paseo plugin: give agents passwords, tokens and 2FA codes without them entering the chat. See [OVERVIEW.md](OVERVIEW.md) for what it does and its limits.
 
 ## How a secret moves
