@@ -10,6 +10,8 @@ import { SecretInput } from "./secret-input";
 export interface AttachmentActionProps extends PluginHostProps {
   agentId?: string;
   insertText(text: string): void;
+  /** Sends the composer's message. Apps before it leave the reference in the composer for the user to send. */
+  submit?(): void;
   close(): void;
 }
 
@@ -24,7 +26,7 @@ export interface AttachmentActionContribution {
  * The "Attach secret" form. The value goes to the plugin; the message gets only a reference the agent reads it by.
  * Mounted by the composer's attachment menu, open from the start; `close` unmounts it.
  */
-export function AttachSecretForm({ theme, agentId, insertText, close }: AttachmentActionProps) {
+export function AttachSecretForm({ theme, agentId, insertText, submit: send, close }: AttachmentActionProps) {
   const attach = useRpc(attachSecret);
   const toast = useToast();
   const [name, setName] = useState("");
@@ -32,23 +34,27 @@ export function AttachSecretForm({ theme, agentId, insertText, close }: Attachme
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const nameError = name && !SecretNameSchema.safeParse(name).success ? "Letters, digits, dot, dash or underscore" : null;
-  const ready = Boolean(name && value && !nameError && !busy);
+  const trimmedName = name.trim();
+  const parsedName = SecretNameSchema.safeParse(trimmedName);
+  const nameError = trimmedName && !parsedName.success ? (parsedName.error?.issues[0]?.message ?? "Invalid name") : null;
+  const ready = Boolean(trimmedName && value && !nameError && !busy);
 
   const submit = useCallback(async () => {
     if (!ready) return;
     setBusy(true);
     try {
-      const { text } = await attach({ name, type, value, ...(agentId ? { agentId } : {}) });
+      const { text } = await attach({ name: trimmedName, type, value, ...(agentId ? { agentId } : {}) });
       setValue("");
       // The cursor may sit right after a word; a leading space keeps the reference apart from it.
       insertText(` ${text}\n`);
       close();
+      // The reference alone is the message's point; send it with whatever the user typed before.
+      send?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
       setBusy(false);
     }
-  }, [attach, close, insertText, name, ready, toast, type, value]);
+  }, [agentId, attach, close, insertText, ready, send, toast, trimmedName, type, value]);
 
   const label = { color: theme.colors.foregroundMuted, fontSize: 12 } as const;
   return (
