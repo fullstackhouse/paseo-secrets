@@ -4,10 +4,17 @@ import { z } from "zod";
 export const SECRET_TYPES = ["password", "otp", "token"] as const;
 export type SecretType = (typeof SECRET_TYPES)[number];
 
-/** A name the agent can type on a command line without quoting: `ha-token`, `github.2fa`. */
+/** Any one-line name up to 64 characters: `ha-token`, `GitHub 2FA`. Commands quote it when it needs quoting. */
 export const SecretNameSchema = z
   .string()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, "Use letters, digits, dot, dash or underscore (max 64)");
+  .max(64, "Use at most 64 characters")
+  .regex(/^[^\p{Cc}]+$/u, "Use one line of text")
+  .refine((name) => name === name.trim(), "Remove the leading or trailing space");
+
+/** `ref` as one shell word: bare when it is safe bare, single-quoted otherwise. */
+export function shellWord(ref: string): string {
+  return /^[\w.@%+=:,/-]+$/.test(ref) ? ref : `'${ref.replace(/'/g, `'\\''`)}'`;
+}
 
 /** The value itself. Never logged, never stored on disk, never put in a timeline row. */
 export const SecretValueSchema = z.string().min(1).max(16_384);
@@ -57,7 +64,7 @@ export const TYPE_LABELS: Record<SecretType, string> = { password: "Password", o
 /** What the agent is told about a secret it can read. Shown in chat, so it names the secret and never holds it. */
 export function readInstruction(command: string, ref: string, type: SecretType): string {
   const once = type === "otp" ? " It can be read once." : "";
-  return `Read it with \`${command} get ${ref}\` piped straight into the command that uses it. Never print, echo or log it.${once}`;
+  return `Read it with \`${command} get ${shellWord(ref)}\` piped straight into the command that uses it. Never print, echo or log it.${once}`;
 }
 
 export function attachmentText(command: string, ref: string, name: string, type: SecretType): string {
