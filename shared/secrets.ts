@@ -4,11 +4,15 @@ import { z } from "zod";
 export const SECRET_TYPES = ["password", "otp", "token"] as const;
 export type SecretType = (typeof SECRET_TYPES)[number];
 
-/** Any one-line name up to 64 characters: `ha-token`, `GitHub 2FA`. Commands quote it when it needs quoting. */
+/**
+ * Any one-line name up to 64 characters: `ha-token`, `GitHub 2FA`. Commands quote it when it needs quoting. The pattern
+ * names the control characters (Unicode Cc) by range, not `\p{Cc}`: it reaches the agent's MCP client as a JSON Schema
+ * `pattern`, which clients compile without the `u` flag, and there `[^\p{Cc}]` refused every name with a p, c or C.
+ */
 export const SecretNameSchema = z
   .string()
   .max(64, "Use at most 64 characters")
-  .regex(/^[^\p{Cc}]+$/u, "Use one line of text")
+  .regex(/^[^\x00-\x1f\x7f-\x9f]+$/, "Use one line of text")
   .refine((name) => name === name.trim(), "Remove the leading or trailing space");
 
 /** `ref` as one shell word: bare when it is safe bare, single-quoted otherwise. */
